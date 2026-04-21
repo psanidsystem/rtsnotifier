@@ -409,6 +409,15 @@ function getDataRows_(sheet) {
     .getValues();
 }
 
+function clearSheetBody_(sheetName, columnCount) {
+  const sheet = getSheetByName_(sheetName);
+  if (sheet.getLastRow() < 2) {
+    return;
+  }
+
+  sheet.getRange(2, 1, sheet.getLastRow() - 1, columnCount || sheet.getLastColumn()).clearContent();
+}
+
 function uniqueValues_(values) {
   const seen = {};
   return values

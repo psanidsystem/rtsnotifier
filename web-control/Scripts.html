@@ -424,6 +424,32 @@
   }
 
   function seedDemoData() {
+    const existingCount = state.dashboard && state.dashboard.summary
+      ? Number(state.dashboard.summary.total || 0)
+      : 0;
+
+    if (existingCount > 0) {
+      const confirmed = window.confirm(
+        'This will remove the current client queue from the Clients sheet and replace it with demo records. Activity and report sheets will also be cleared. Continue?'
+      );
+
+      if (!confirmed) {
+        setBanner('info', 'Demo reset was cancelled.');
+        return;
+      }
+
+      setLoading(true, 'Replacing current data with demo records...');
+      google.script.run
+        .withSuccessHandler((result) => {
+          state.dashboard = result.dashboard;
+          setLoading(false, result.seedResult.message || 'Demo data loaded.');
+          renderAll();
+        })
+        .withFailureHandler(handleError)
+        .resetToDemoData();
+      return;
+    }
+
     setLoading(true, 'Loading demo records...');
     google.script.run
       .withSuccessHandler((result) => {

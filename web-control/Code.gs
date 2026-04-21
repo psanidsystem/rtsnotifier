@@ -307,8 +307,49 @@ function seedDemoData() {
     };
   }
 
+  return resetToDemoData();
+}
+
+function resetToDemoData() {
+  ensureSheets_();
+
+  const existingCount = getClients_().length;
+  clearSheetBody_(CLIENT_SHEET, CLIENT_HEADERS.length);
+  clearSheetBody_(ACTIVITY_SHEET, ACTIVITY_HEADERS.length);
+  clearSheetBody_(REPORT_ACTIVITY_SHEET, REPORT_ACTIVITY_HEADERS.length);
+  clearSheetBody_(REPORT_CITY_SHEET, REPORT_CITY_HEADERS.length);
+
+  const demoClients = buildDemoClients_();
+  writeClients_(demoClients, true);
+  appendActivityLog_({
+    clientId: demoClients[0].clientId,
+    trn: demoClients[0].trn,
+    fullName: demoClients[0].fullName,
+    actionType: 'SYSTEM',
+    actionValue: 'DEMO RESET',
+    remarks: existingCount > 0
+      ? 'Replaced existing client queue with demo data.'
+      : 'Seeded demo dashboard data.',
+    operator: 'System',
+    device: '',
+  });
+
+  return {
+    dashboard: getDashboardData(),
+    seedResult: {
+      insertedCount: demoClients.length,
+      replacedCount: existingCount,
+      skippedCount: 0,
+      message: existingCount > 0
+        ? 'Existing client data was cleared and replaced with demo records.'
+        : 'Demo records were added to the Clients sheet.',
+    },
+  };
+}
+
+function buildDemoClients_() {
   const now = new Date().toISOString();
-  const demoClients = [
+  return [
     {
       clientId: createClientId_(),
       trn: '72200204900295420211014045504',
@@ -379,25 +420,4 @@ function seedDemoData() {
       updatedAt: now,
     },
   ];
-
-  writeClients_(demoClients, true);
-  appendActivityLog_({
-    clientId: demoClients[0].clientId,
-    trn: demoClients[0].trn,
-    fullName: demoClients[0].fullName,
-    actionType: 'SYSTEM',
-    actionValue: 'DEMO DATA',
-    remarks: 'Seeded demo dashboard data.',
-    operator: 'System',
-    device: '',
-  });
-
-  return {
-    dashboard: getDashboardData(),
-    seedResult: {
-      insertedCount: demoClients.length,
-      skippedCount: 0,
-      message: 'Demo records were added to the Clients sheet.',
-    },
-  };
 }

@@ -50,6 +50,7 @@ The importer also accepts tab-delimited exports with the same column names.
 - `data.repository` - repository logic
 - `ui` - ViewModel, screens, theme, navigation
 - `util` - CSV parser, formatting helpers
+- `web-control` - free browser control panel for Google Apps Script + Google Sheets
 
 
 ## Gradle/AGP note
@@ -74,3 +75,12 @@ If you want to use normal online download later, edit `gradle/wrapper/gradle-wra
 to:
 
 `distributionUrl=https\://services.gradle.org/distributions/gradle-8.7-bin.zip`
+
+## Free web control
+The repository now includes a free browser-based control panel in [web-control/README.md](web-control/README.md).
+
+It is designed to:
+- run as a Google Apps Script web app
+- store data in Google Sheets
+- keep the source versioned in GitHub
+- stay compatible with the Android app's current Google Sheets report sync

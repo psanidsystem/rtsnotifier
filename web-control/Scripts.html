@@ -1,0 +1,517 @@
+<script>
+  const state = {
+    dashboard: null,
+    filteredClients: [],
+    pendingImportText: '',
+    activeClientId: '',
+    loading: false,
+  };
+
+  const elements = {};
+
+  document.addEventListener('DOMContentLoaded', () => {
+    cacheElements();
+    bindEvents();
+    loadDashboard('Loading dashboard...');
+  });
+
+  function cacheElements() {
+    elements.banner = document.getElementById('banner');
+    elements.heroTimestamp = document.getElementById('heroTimestamp');
+    elements.heroCities = document.getElementById('heroCities');
+    elements.summaryCards = document.getElementById('summaryCards');
+    elements.operatorInput = document.getElementById('operatorInput');
+    elements.refreshButton = document.getElementById('refreshButton');
+    elements.seedButton = document.getElementById('seedButton');
+    elements.searchInput = document.getElementById('searchInput');
+    elements.cityFilter = document.getElementById('cityFilter');
+    elements.finalStatusFilter = document.getElementById('finalStatusFilter');
+    elements.recordTypeFilter = document.getElementById('recordTypeFilter');
+    elements.importRecordType = document.getElementById('importRecordType');
+    elements.csvFileInput = document.getElementById('csvFileInput');
+    elements.replaceAllInput = document.getElementById('replaceAllInput');
+    elements.importButton = document.getElementById('importButton');
+    elements.importFileStatus = document.getElementById('importFileStatus');
+    elements.templateCards = document.getElementById('templateCards');
+    elements.clientTableBody = document.getElementById('clientTableBody');
+    elements.clientCountBadge = document.getElementById('clientCountBadge');
+    elements.recentActivity = document.getElementById('recentActivity');
+
+    elements.editorPanel = document.getElementById('editorPanel');
+    elements.closeEditorButton = document.getElementById('closeEditorButton');
+    elements.saveClientButton = document.getElementById('saveClientButton');
+    elements.editorTitle = document.getElementById('editorTitle');
+    elements.editorClientId = document.getElementById('editorClientId');
+    elements.editorFullName = document.getElementById('editorFullName');
+    elements.editorTrn = document.getElementById('editorTrn');
+    elements.editorRtsNumber = document.getElementById('editorRtsNumber');
+    elements.editorMobileNumber = document.getElementById('editorMobileNumber');
+    elements.editorRecordType = document.getElementById('editorRecordType');
+    elements.editorAssignedDevice = document.getElementById('editorAssignedDevice');
+    elements.editorCityMunicipality = document.getElementById('editorCityMunicipality');
+    elements.editorBarangay = document.getElementById('editorBarangay');
+    elements.editorAddress = document.getElementById('editorAddress');
+    elements.editorSourceStatus = document.getElementById('editorSourceStatus');
+    elements.editorCallStatus = document.getElementById('editorCallStatus');
+    elements.editorSmsStatus = document.getElementById('editorSmsStatus');
+    elements.editorFinalStatus = document.getElementById('editorFinalStatus');
+    elements.editorSimPreference = document.getElementById('editorSimPreference');
+    elements.editorCallAttempts = document.getElementById('editorCallAttempts');
+    elements.editorNotes = document.getElementById('editorNotes');
+  }
+
+  function bindEvents() {
+    elements.refreshButton.addEventListener('click', () => loadDashboard('Refreshing dashboard...'));
+    elements.seedButton.addEventListener('click', seedDemoData);
+    elements.importButton.addEventListener('click', importCsv);
+    elements.csvFileInput.addEventListener('change', onImportFileSelected);
+    elements.searchInput.addEventListener('input', renderClients);
+    elements.cityFilter.addEventListener('change', renderClients);
+    elements.finalStatusFilter.addEventListener('change', renderClients);
+    elements.recordTypeFilter.addEventListener('change', renderClients);
+    elements.closeEditorButton.addEventListener('click', closeEditor);
+    elements.saveClientButton.addEventListener('click', saveClient);
+
+    elements.clientTableBody.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-client-id]');
+      if (!button) {
+        return;
+      }
+      openEditor(button.dataset.clientId);
+    });
+
+    elements.templateCards.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-save-template]');
+      if (!button) {
+        return;
+      }
+      saveTemplate(button.dataset.saveTemplate);
+    });
+  }
+
+  function loadDashboard(message) {
+    setLoading(true, message || 'Loading dashboard...');
+    google.script.run
+      .withSuccessHandler((data) => {
+        state.dashboard = data;
+        setLoading(false, 'Dashboard ready.');
+        renderAll();
+      })
+      .withFailureHandler(handleError)
+      .getDashboardData();
+  }
+
+  function renderAll() {
+    if (!state.dashboard) {
+      return;
+    }
+
+    renderSelectOptions();
+    renderSummaryCards();
+    renderTemplates();
+    renderClients();
+    renderRecentActivity();
+    renderHeroStats();
+  }
+
+  function renderHeroStats() {
+    elements.heroTimestamp.textContent = formatTimestamp(state.dashboard.generatedAt);
+    elements.heroCities.textContent = String(state.dashboard.summary.activeCities || 0);
+  }
+
+  function renderSelectOptions() {
+    const options = state.dashboard.options || {};
+
+    syncSelectOptions(elements.cityFilter, ['ALL'].concat(options.cities || []), elements.cityFilter.value || 'ALL');
+    syncSelectOptions(elements.finalStatusFilter, ['ALL'].concat(options.finalStatuses || []), elements.finalStatusFilter.value || 'ALL');
+    syncSelectOptions(elements.recordTypeFilter, ['ALL'].concat(options.recordTypes || []), elements.recordTypeFilter.value || 'ALL');
+    syncSelectOptions(elements.importRecordType, options.recordTypes || [], elements.importRecordType.value || 'RTS National ID');
+
+    syncSelectOptions(elements.editorRecordType, options.recordTypes || [], elements.editorRecordType.value || 'RTS National ID');
+    syncSelectOptions(elements.editorCallStatus, options.callStatuses || [], elements.editorCallStatus.value || 'NOT CALLED');
+    syncSelectOptions(elements.editorSmsStatus, options.smsStatuses || [], elements.editorSmsStatus.value || 'NOT SENT');
+    syncSelectOptions(elements.editorFinalStatus, options.finalStatuses || [], elements.editorFinalStatus.value || 'PENDING');
+    syncSelectOptions(elements.editorSimPreference, options.simOptions || [], elements.editorSimPreference.value || 'DEVICE DEFAULT');
+  }
+
+  function syncSelectOptions(select, values, currentValue) {
+    if (!select) {
+      return;
+    }
+
+    const normalizedCurrent = currentValue || '';
+    select.innerHTML = values.map((value) => {
+      const selected = value === normalizedCurrent ? ' selected' : '';
+      const label = value === 'ALL' ? 'All' : value;
+      return `<option value="${escapeHtml(value)}"${selected}>${escapeHtml(label)}</option>`;
+    }).join('');
+
+    if (!values.includes(select.value) && values.length > 0) {
+      select.value = values[0];
+    }
+  }
+
+  function renderSummaryCards() {
+    const summary = state.dashboard.summary || {};
+    const cards = [
+      ['Total', summary.total || 0],
+      ['Pending', summary.pending || 0],
+      ['Follow-up', summary.followUp || 0],
+      ['Informed', summary.informed || 0],
+      ['Resolved', summary.resolved || 0],
+      ['Invalid', summary.invalid || 0],
+    ];
+
+    elements.summaryCards.innerHTML = cards.map(([label, value]) => `
+      <article class="summary-card">
+        <span class="label">${escapeHtml(label)}</span>
+        <div class="value">${escapeHtml(String(value))}</div>
+      </article>
+    `).join('');
+  }
+
+  function applyClientFilters() {
+    const search = (elements.searchInput.value || '').trim().toLowerCase();
+    const city = elements.cityFilter.value || 'ALL';
+    const finalStatus = elements.finalStatusFilter.value || 'ALL';
+    const recordType = elements.recordTypeFilter.value || 'ALL';
+
+    return (state.dashboard.clients || []).filter((client) => {
+      const haystack = [
+        client.trn,
+        client.fullName,
+        client.barangay,
+        client.cityMunicipality,
+        client.assignedDevice,
+      ].join(' ').toLowerCase();
+
+      return (!search || haystack.includes(search))
+        && (city === 'ALL' || client.cityMunicipality === city)
+        && (finalStatus === 'ALL' || client.finalStatus === finalStatus)
+        && (recordType === 'ALL' || client.recordType === recordType);
+    });
+  }
+
+  function renderClients() {
+    state.filteredClients = applyClientFilters();
+    elements.clientCountBadge.textContent = `${state.filteredClients.length} visible`;
+
+    if (state.filteredClients.length === 0) {
+      elements.clientTableBody.innerHTML = `
+        <tr>
+          <td colspan="6">
+            <div class="empty-state">No clients match the current filters.</div>
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    elements.clientTableBody.innerHTML = state.filteredClients.map((client) => `
+      <tr class="client-row">
+        <td>
+          <div class="client-name">${escapeHtml(client.fullName)}</div>
+          <div class="client-meta">
+            ${escapeHtml(client.recordType)}<br>
+            TRN: ${escapeHtml(client.trn)}${client.rtsNumber ? `<br>RTS: ${escapeHtml(client.rtsNumber)}` : ''}
+          </div>
+        </td>
+        <td>
+          <div>${escapeHtml(client.cityMunicipality)}</div>
+          <div class="client-meta">
+            ${escapeHtml(client.barangay)}<br>
+            ${escapeHtml(client.mobileNumber || 'No mobile number')}
+          </div>
+        </td>
+        <td>
+          <div class="status-pill ${statusTone(client.finalStatus)}">${escapeHtml(client.finalStatus)}</div>
+          <div class="status-meta">
+            Call: ${escapeHtml(client.callStatus)}<br>
+            SMS: ${escapeHtml(client.smsStatus)}<br>
+            Attempts: ${escapeHtml(String(client.callAttempts || 0))}
+          </div>
+        </td>
+        <td>
+          <div>${escapeHtml(client.assignedDevice || 'Unassigned')}</div>
+          <div class="client-meta">${escapeHtml(client.simPreference || 'DEVICE DEFAULT')}</div>
+        </td>
+        <td>
+          <div>${escapeHtml(formatTimestamp(client.updatedAt))}</div>
+          <div class="client-meta">${escapeHtml(client.sourceStatus || 'No source status')}</div>
+        </td>
+        <td>
+          <button class="ghost-button" type="button" data-client-id="${escapeHtml(client.clientId)}">Edit</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function renderTemplates() {
+    const templates = state.dashboard.templates || [];
+
+    if (templates.length === 0) {
+      elements.templateCards.innerHTML = '<div class="empty-state">No templates found yet.</div>';
+      return;
+    }
+
+    elements.templateCards.innerHTML = templates.map((template) => `
+      <article class="template-card">
+        <h4>${escapeHtml(template.label)}</h4>
+        <span class="subtle-text">Key: ${escapeHtml(template.templateKey)}</span>
+        <textarea id="template-${escapeHtml(template.templateKey)}" rows="7">${escapeHtml(template.body)}</textarea>
+        <div class="template-foot">
+          <span class="subtle-text">Updated ${escapeHtml(formatTimestamp(template.updatedAt))}</span>
+          <button class="primary-button" type="button" data-save-template="${escapeHtml(template.templateKey)}">Save Template</button>
+        </div>
+      </article>
+    `).join('');
+  }
+
+  function renderRecentActivity() {
+    const activity = state.dashboard.recentActivity || [];
+
+    if (activity.length === 0) {
+      elements.recentActivity.innerHTML = '<div class="empty-state">No activity has been logged yet.</div>';
+      return;
+    }
+
+    elements.recentActivity.innerHTML = activity.map((entry) => `
+      <article class="activity-item">
+        <h4>${escapeHtml(entry.actionType)} · ${escapeHtml(entry.actionValue)}</h4>
+        <div class="activity-meta">
+          ${escapeHtml(entry.fullName || 'System')}<br>
+          ${escapeHtml(formatTimestamp(entry.loggedAt))} · ${escapeHtml(entry.operator || 'Unknown operator')}
+          ${entry.device ? `<br>Device: ${escapeHtml(entry.device)}` : ''}
+          ${entry.remarks ? `<br>${escapeHtml(entry.remarks)}` : ''}
+        </div>
+      </article>
+    `).join('');
+  }
+
+  function openEditor(clientId) {
+    const client = (state.dashboard.clients || []).find((item) => item.clientId === clientId);
+    if (!client) {
+      return;
+    }
+
+    state.activeClientId = clientId;
+    elements.editorTitle.textContent = client.fullName;
+    elements.editorClientId.value = client.clientId;
+    elements.editorFullName.value = client.fullName || '';
+    elements.editorTrn.value = client.trn || '';
+    elements.editorRtsNumber.value = client.rtsNumber || '';
+    elements.editorMobileNumber.value = client.mobileNumber || '';
+    elements.editorRecordType.value = client.recordType || 'RTS National ID';
+    elements.editorAssignedDevice.value = client.assignedDevice || '';
+    elements.editorCityMunicipality.value = client.cityMunicipality || '';
+    elements.editorBarangay.value = client.barangay || '';
+    elements.editorAddress.value = client.address || '';
+    elements.editorSourceStatus.value = client.sourceStatus || '';
+    elements.editorCallStatus.value = client.callStatus || 'NOT CALLED';
+    elements.editorSmsStatus.value = client.smsStatus || 'NOT SENT';
+    elements.editorFinalStatus.value = client.finalStatus || 'PENDING';
+    elements.editorSimPreference.value = client.simPreference || 'DEVICE DEFAULT';
+    elements.editorCallAttempts.value = String(client.callAttempts || 0);
+    elements.editorNotes.value = client.notes || '';
+    elements.editorPanel.classList.add('open');
+  }
+
+  function closeEditor() {
+    state.activeClientId = '';
+    elements.editorPanel.classList.remove('open');
+  }
+
+  function saveClient() {
+    const payload = {
+      clientId: elements.editorClientId.value,
+      fullName: elements.editorFullName.value,
+      trn: elements.editorTrn.value,
+      rtsNumber: elements.editorRtsNumber.value,
+      mobileNumber: elements.editorMobileNumber.value,
+      recordType: elements.editorRecordType.value,
+      assignedDevice: elements.editorAssignedDevice.value,
+      cityMunicipality: elements.editorCityMunicipality.value,
+      barangay: elements.editorBarangay.value,
+      address: elements.editorAddress.value,
+      sourceStatus: elements.editorSourceStatus.value,
+      callStatus: elements.editorCallStatus.value,
+      smsStatus: elements.editorSmsStatus.value,
+      finalStatus: elements.editorFinalStatus.value,
+      simPreference: elements.editorSimPreference.value,
+      callAttempts: Number(elements.editorCallAttempts.value || 0),
+      notes: elements.editorNotes.value,
+      operator: elements.operatorInput.value,
+    };
+
+    setLoading(true, 'Saving client...');
+    google.script.run
+      .withSuccessHandler((data) => {
+        state.dashboard = data;
+        setLoading(false, 'Client saved.');
+        renderAll();
+        closeEditor();
+      })
+      .withFailureHandler(handleError)
+      .saveClient(payload);
+  }
+
+  function saveTemplate(templateKey) {
+    const template = (state.dashboard.templates || []).find((item) => item.templateKey === templateKey);
+    const bodyField = document.getElementById(`template-${templateKey}`);
+    if (!template || !bodyField) {
+      return;
+    }
+
+    setLoading(true, 'Saving template...');
+    google.script.run
+      .withSuccessHandler((result) => {
+        state.dashboard.templates = result.templates || [];
+        setLoading(false, `Template ${templateKey} saved.`);
+        renderTemplates();
+      })
+      .withFailureHandler(handleError)
+      .saveTemplate({
+        templateKey: template.templateKey,
+        label: template.label,
+        body: bodyField.value,
+      });
+  }
+
+  function onImportFileSelected(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) {
+      state.pendingImportText = '';
+      elements.importFileStatus.textContent = 'No file selected.';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      state.pendingImportText = String(reader.result || '');
+      elements.importFileStatus.textContent = `${file.name} loaded and ready to import.`;
+    };
+    reader.onerror = () => {
+      state.pendingImportText = '';
+      elements.importFileStatus.textContent = 'Unable to read the selected file.';
+      setBanner('error', 'The selected CSV file could not be read.');
+    };
+    reader.readAsText(file);
+  }
+
+  function importCsv() {
+    if (!state.pendingImportText) {
+      setBanner('error', 'Choose a CSV file first.');
+      return;
+    }
+
+    setLoading(true, 'Importing CSV...');
+    google.script.run
+      .withSuccessHandler((result) => {
+        state.dashboard = result.dashboard;
+        setLoading(false, buildImportMessage(result.importResult));
+        state.pendingImportText = '';
+        elements.csvFileInput.value = '';
+        elements.importFileStatus.textContent = 'No file selected.';
+        renderAll();
+      })
+      .withFailureHandler(handleError)
+      .importClientsCsv({
+        csvText: state.pendingImportText,
+        recordType: elements.importRecordType.value,
+        replaceAll: elements.replaceAllInput.checked,
+        operator: elements.operatorInput.value,
+      });
+  }
+
+  function seedDemoData() {
+    setLoading(true, 'Loading demo records...');
+    google.script.run
+      .withSuccessHandler((result) => {
+        state.dashboard = result.dashboard;
+        setLoading(false, result.seedResult.message || 'Demo data loaded.');
+        renderAll();
+      })
+      .withFailureHandler(handleError)
+      .seedDemoData();
+  }
+
+  function buildImportMessage(result) {
+    if (!result) {
+      return 'Import finished.';
+    }
+
+    return [
+      `Imported ${result.importedRows || 0}`,
+      `No number ${result.skippedNoNumber || 0}`,
+      `Claimed ${result.skippedClaimed || 0}`,
+      `Duplicates ${result.duplicateRows || 0}`,
+      `Invalid ${result.invalidRows || 0}`,
+    ].join(' · ');
+  }
+
+  function setLoading(isLoading, message) {
+    state.loading = isLoading;
+    elements.refreshButton.disabled = isLoading;
+    elements.seedButton.disabled = isLoading;
+    elements.importButton.disabled = isLoading;
+    elements.saveClientButton.disabled = isLoading;
+    setBanner(isLoading ? 'info' : 'success', message);
+  }
+
+  function handleError(error) {
+    const message = error && error.message ? error.message : String(error);
+    elements.refreshButton.disabled = false;
+    elements.seedButton.disabled = false;
+    elements.importButton.disabled = false;
+    elements.saveClientButton.disabled = false;
+    setBanner('error', message || 'Something went wrong.');
+  }
+
+  function setBanner(type, message) {
+    elements.banner.className = `banner banner-${type}`;
+    elements.banner.textContent = message;
+  }
+
+  function formatTimestamp(value) {
+    if (!value) {
+      return 'No timestamp';
+    }
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+      return value;
+    }
+
+    return new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(date);
+  }
+
+  function statusTone(status) {
+    switch ((status || '').toUpperCase()) {
+      case 'FOR FOLLOW-UP':
+        return 'follow';
+      case 'INFORMED':
+        return 'informed';
+      case 'INVALID NUMBER':
+        return 'invalid';
+      case 'RESOLVED':
+        return 'resolved';
+      default:
+        return 'pending';
+    }
+  }
+
+  function escapeHtml(value) {
+    return String(value === null || value === undefined ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+</script>

@@ -32,3 +32,6 @@ Thumbs.db
 # Temporary files
 *.tmp
 *.temp
+
+# Apps Script local deployment config
+web-control/.clasp.json

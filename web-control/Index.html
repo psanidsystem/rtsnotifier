@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <title><?= appTitle ?></title>
+    <?!= include('Styles'); ?>
+  </head>
+  <body>
+    <div class="bg-orb orb-a"></div>
+    <div class="bg-orb orb-b"></div>
+    <div class="page-shell">
+      <aside class="hero-rail">
+        <div class="hero-card rise-in">
+          <p class="eyebrow">Free Web Control</p>
+          <h1><?= appTitle ?></h1>
+          <p class="hero-copy">
+            Manage outreach, review live client queues, import CSV records, and keep reporting in one zero-hosting-cost workspace.
+          </p>
+
+          <div class="hero-stats">
+            <div class="hero-stat">
+              <span class="hero-stat-label">Today</span>
+              <strong id="heroTimestamp">Loading...</strong>
+            </div>
+            <div class="hero-stat">
+              <span class="hero-stat-label">Active Cities</span>
+              <strong id="heroCities">0</strong>
+            </div>
+          </div>
+
+          <div class="hero-notes">
+            <div class="hero-note">
+              <span class="hero-note-kicker">Hosted on</span>
+              <strong>Google Apps Script</strong>
+            </div>
+            <div class="hero-note">
+              <span class="hero-note-kicker">Versioned in</span>
+              <strong>GitHub</strong>
+            </div>
+            <div class="hero-note">
+              <span class="hero-note-kicker">Data lives in</span>
+              <strong>Google Sheets</strong>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-stage">
+        <header class="topbar rise-in">
+          <div>
+            <p class="eyebrow">Operations Console</p>
+            <h2 class="stage-title">Client Control Dashboard</h2>
+          </div>
+
+          <div class="topbar-actions">
+            <label class="field compact-field">
+              <span>Operator</span>
+              <input id="operatorInput" type="text" placeholder="Your name">
+            </label>
+            <button id="refreshButton" class="ghost-button" type="button">Refresh</button>
+            <button id="seedButton" class="primary-button" type="button">Load Demo</button>
+          </div>
+        </header>
+
+        <section id="banner" class="banner banner-info rise-in">
+          Loading dashboard...
+        </section>
+
+        <section id="summaryCards" class="summary-grid rise-in"></section>
+
+        <section class="workspace-grid">
+          <div class="workspace-column workspace-column-left">
+            <section class="panel float-in">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Filter Queue</p>
+                  <h3>Find Clients Fast</h3>
+                </div>
+              </div>
+
+              <div class="panel-body stack">
+                <label class="field">
+                  <span>Search</span>
+                  <input id="searchInput" type="search" placeholder="TRN, name, barangay, device">
+                </label>
+
+                <div class="field-grid">
+                  <label class="field">
+                    <span>City</span>
+                    <select id="cityFilter"></select>
+                  </label>
+
+                  <label class="field">
+                    <span>Final Status</span>
+                    <select id="finalStatusFilter"></select>
+                  </label>
+
+                  <label class="field">
+                    <span>Record Type</span>
+                    <select id="recordTypeFilter"></select>
+                  </label>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel float-in">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">CSV Import</p>
+                  <h3>Load New Client Records</h3>
+                </div>
+              </div>
+
+              <div class="panel-body stack">
+                <label class="field">
+                  <span>CSV File</span>
+                  <input id="csvFileInput" type="file" accept=".csv,.txt">
+                </label>
+
+                <div class="field-grid">
+                  <label class="field">
+                    <span>Record Type</span>
+                    <select id="importRecordType"></select>
+                  </label>
+
+                  <label class="checkbox-field">
+                    <input id="replaceAllInput" type="checkbox">
+                    <span>Replace all existing clients</span>
+                  </label>
+                </div>
+
+                <div class="import-foot">
+                  <span id="importFileStatus" class="subtle-text">No file selected.</span>
+                  <button id="importButton" class="accent-button" type="button">Import CSV</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel float-in">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Message Templates</p>
+                  <h3>Default SMS Content</h3>
+                </div>
+              </div>
+
+              <div id="templateCards" class="panel-body template-stack"></div>
+            </section>
+          </div>
+
+          <div class="workspace-column workspace-column-right">
+            <section class="panel tall-panel float-in">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Action Queue</p>
+                  <h3>Clients</h3>
+                </div>
+                <span id="clientCountBadge" class="count-badge">0 visible</span>
+              </div>
+
+              <div class="table-wrap">
+                <table class="client-table">
+                  <thead>
+                    <tr>
+                      <th>Client</th>
+                      <th>Location</th>
+                      <th>Status</th>
+                      <th>Device</th>
+                      <th>Updated</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="clientTableBody"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel float-in">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Recent Activity</p>
+                  <h3>Latest Updates</h3>
+                </div>
+              </div>
+
+              <div id="recentActivity" class="panel-body activity-stack"></div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <aside id="editorPanel" class="editor-panel">
+      <div class="editor-card">
+        <div class="editor-head">
+          <div>
+            <p class="eyebrow">Client Editor</p>
+            <h3 id="editorTitle">Select a client</h3>
+          </div>
+          <button id="closeEditorButton" class="icon-button" type="button" aria-label="Close editor">×</button>
+        </div>
+
+        <div class="editor-body">
+          <input id="editorClientId" type="hidden">
+
+          <div class="field-grid">
+            <label class="field">
+              <span>Full Name</span>
+              <input id="editorFullName" type="text">
+            </label>
+
+            <label class="field">
+              <span>TRN</span>
+              <input id="editorTrn" type="text">
+            </label>
+
+            <label class="field">
+              <span>RTS Number</span>
+              <input id="editorRtsNumber" type="text">
+            </label>
+
+            <label class="field">
+              <span>Mobile Number</span>
+              <input id="editorMobileNumber" type="text">
+            </label>
+
+            <label class="field">
+              <span>Record Type</span>
+              <select id="editorRecordType"></select>
+            </label>
+
+            <label class="field">
+              <span>Assigned Device</span>
+              <input id="editorAssignedDevice" type="text" placeholder="Tablet-01">
+            </label>
+
+            <label class="field">
+              <span>City/Municipality</span>
+              <input id="editorCityMunicipality" type="text">
+            </label>
+
+            <label class="field">
+              <span>Barangay</span>
+              <input id="editorBarangay" type="text">
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Address</span>
+            <input id="editorAddress" type="text">
+          </label>
+
+          <div class="field-grid">
+            <label class="field">
+              <span>Source Status</span>
+              <input id="editorSourceStatus" type="text">
+            </label>
+
+            <label class="field">
+              <span>Call Status</span>
+              <select id="editorCallStatus"></select>
+            </label>
+
+            <label class="field">
+              <span>SMS Status</span>
+              <select id="editorSmsStatus"></select>
+            </label>
+
+            <label class="field">
+              <span>Final Status</span>
+              <select id="editorFinalStatus"></select>
+            </label>
+
+            <label class="field">
+              <span>SIM Preference</span>
+              <select id="editorSimPreference"></select>
+            </label>
+
+            <label class="field">
+              <span>Call Attempts</span>
+              <input id="editorCallAttempts" type="number" min="0" step="1">
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Notes</span>
+            <textarea id="editorNotes" rows="5"></textarea>
+          </label>
+        </div>
+
+        <div class="editor-foot">
+          <button id="saveClientButton" class="primary-button" type="button">Save Client</button>
+        </div>
+      </div>
+    </aside>
+
+    <?!= include('Scripts'); ?>
+  </body>
+</html>

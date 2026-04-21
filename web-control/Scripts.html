@@ -450,7 +450,6 @@
     elements.templateCards.innerHTML = templates.map((template) => `
       <article class="template-card">
         <h4>${escapeHtml(template.label)}</h4>
-        <span class="subtle-text">Key: ${escapeHtml(template.templateKey)}</span>
         <textarea id="template-${escapeHtml(template.templateKey)}" rows="7">${escapeHtml(template.body)}</textarea>
         <div class="template-foot">
           <span class="subtle-text">Updated ${escapeHtml(formatTimestamp(template.updatedAt))}</span>
@@ -470,12 +469,12 @@
 
     elements.recentActivity.innerHTML = activity.map((entry) => `
       <article class="activity-item">
-        <h4>${escapeHtml(entry.actionType || 'SYSTEM')}</h4>
+        <h4>${escapeHtml(entry.fullName || 'System')}</h4>
         <div class="activity-meta">
-          ${escapeHtml(entry.fullName || 'System')}<br>
-          ${escapeHtml(formatTimestamp(entry.loggedAt))}
-          ${entry.actionValue ? `<br>${escapeHtml(entry.actionValue)}` : ''}
-          ${entry.operator ? `<br>Operator: ${escapeHtml(entry.operator)}` : ''}
+          ${escapeHtml(entry.actionType || 'UPDATE')}
+          ${entry.actionValue ? ` | ${escapeHtml(entry.actionValue)}` : ''}
+          <br>${escapeHtml(formatTimestamp(entry.loggedAt))}
+          ${entry.operator ? ` | ${escapeHtml(entry.operator)}` : ''}
           ${entry.remarks ? `<br>${escapeHtml(entry.remarks)}` : ''}
         </div>
       </article>

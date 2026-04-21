@@ -8,36 +8,54 @@
   </head>
   <body>
     <div class="gov-ribbon">
-      <span class="gov-ribbon-label">Republic of the Philippines</span>
-      <strong>PSA Cebu | National ID Outreach Operations</strong>
+      <div class="gov-ribbon-group">
+        <span class="gov-ribbon-label">Republic of the Philippines</span>
+        <strong>Philippine Statistics Authority</strong>
+      </div>
+      <div class="gov-ribbon-group gov-ribbon-group-end">
+        <span>PSA Cebu</span>
+        <span class="gov-ribbon-divider"></span>
+        <span>National ID Outreach</span>
+      </div>
     </div>
+
+    <div class="page-aura aura-blue"></div>
+    <div class="page-aura aura-gold"></div>
+    <div class="page-aura aura-red"></div>
 
     <div class="page-shell">
       <header class="masthead panel rise-in">
         <div class="masthead-copy">
-          <p class="eyebrow">Government Operations Dashboard</p>
+          <div class="masthead-kicker-row">
+            <p class="eyebrow">PSA Cebu Operations Dashboard</p>
+            <span class="masthead-timestamp">
+              Updated
+              <strong id="heroTimestamp">Loading...</strong>
+            </span>
+          </div>
           <h1><?= appTitle ?></h1>
           <p class="masthead-text">
-            Coordinate outreach, monitor queue health, and update field results from one secure operations console.
+            Coordinate outreach, monitor the live client queue, and keep web and device operations aligned in one clean control center.
           </p>
 
           <div class="masthead-meta">
             <div class="meta-card">
-              <span>As of</span>
-              <strong id="heroTimestamp">Loading...</strong>
-            </div>
-            <div class="meta-card">
               <span>Active Cities</span>
               <strong id="heroCities">0</strong>
             </div>
-            <div class="meta-card">
+            <div class="meta-card emphasis">
               <span>Queue Focus</span>
               <strong id="queueFocusLabel">All Queue</strong>
             </div>
           </div>
         </div>
 
-        <div class="masthead-actions">
+        <div class="operations-card">
+          <div class="operations-card-head">
+            <p class="eyebrow">Operations Desk</p>
+            <p class="operations-copy">Quick actions for queue refresh, client intake, and dashboard control.</p>
+          </div>
+
           <label class="field compact-field">
             <span>Operator</span>
             <input id="operatorInput" type="text" placeholder="Your name">
@@ -53,8 +71,8 @@
 
       <section class="command-strip panel rise-in">
         <div class="command-copy">
-          <p class="eyebrow">Quick Focus</p>
-          <h2>Operations shortcuts</h2>
+          <p class="eyebrow">Focus Tools</p>
+          <h2>Jump to the records that need action first.</h2>
         </div>
 
         <div id="quickFilters" class="command-chips">
@@ -80,8 +98,8 @@
           <section class="panel float-in">
             <div class="panel-head">
               <div>
-                <p class="eyebrow">Filter Queue</p>
-                <h3>Client search and sorting</h3>
+                <p class="eyebrow">Queue Filters</p>
+                <h3>Search and narrow the queue</h3>
               </div>
             </div>
 
@@ -114,7 +132,7 @@
             <div class="panel-head">
               <div>
                 <p class="eyebrow">CSV Intake</p>
-                <h3>Load client records</h3>
+                <h3>Import new client records</h3>
               </div>
             </div>
 
@@ -146,8 +164,8 @@
           <section class="panel float-in">
             <div class="panel-head">
               <div>
-                <p class="eyebrow">Message Templates</p>
-                <h3>Default SMS content</h3>
+                <p class="eyebrow">SMS Templates</p>
+                <h3>Prepared message content</h3>
               </div>
             </div>
 

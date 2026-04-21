@@ -1,0 +1,25 @@
+package com.psacebu.rtsnotify.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+val PsaBlue = Color(0xFF1F5AA6)
+val PsaBlueDark = Color(0xFF0F3D7A)
+val PsaBlueDeep = Color(0xFF163D73)
+val PsaBlueContainer = Color(0xFFDCEBFF)
+val PsaGreen = Color(0xFF10A64A)
+val PsaGreenDark = Color(0xFF0C7C39)
+val PsaGreenContainer = Color(0xFFD9F8E4)
+val PsaOrange = Color(0xFFFF7A00)
+val PsaOrangeContainer = Color(0xFFFFE6D1)
+val PsaRed = Color(0xFFFF4E4E)
+val PsaRedContainer = Color(0xFFFFE1E1)
+val PsaTeal = Color(0xFF00A991)
+val PsaTealContainer = Color(0xFFD8FFF8)
+val SurfaceTint = Color(0xFFF7FAFD)
+val SurfaceSoft = Color(0xFFF4F7FB)
+val SurfaceMuted = Color(0xFFEAF0F6)
+val SurfaceCard = Color(0xFFFFFFFF)
+val BorderSoft = Color(0xFFDCE4EE)
+val BorderStrong = Color(0xFFC8D4E3)
+val TextStrong = Color(0xFF142033)
+val TextMuted = Color(0xFF667085)

@@ -5,6 +5,16 @@
     pendingImportText: '',
     activeClientId: '',
     loading: false,
+    focusMode: 'all',
+  };
+
+  const FOCUS_LABELS = {
+    all: 'All Queue',
+    pending: 'Pending Cases',
+    'follow-up': 'Follow-up Cases',
+    informed: 'Informed Clients',
+    'needs-sms': 'Needs SMS',
+    unassigned: 'Unassigned Device',
   };
 
   const elements = {};
@@ -19,10 +29,14 @@
     elements.banner = document.getElementById('banner');
     elements.heroTimestamp = document.getElementById('heroTimestamp');
     elements.heroCities = document.getElementById('heroCities');
+    elements.queueFocusLabel = document.getElementById('queueFocusLabel');
     elements.summaryCards = document.getElementById('summaryCards');
     elements.operatorInput = document.getElementById('operatorInput');
     elements.refreshButton = document.getElementById('refreshButton');
+    elements.newClientButton = document.getElementById('newClientButton');
     elements.seedButton = document.getElementById('seedButton');
+    elements.quickFilters = document.getElementById('quickFilters');
+    elements.clearFiltersButton = document.getElementById('clearFiltersButton');
     elements.searchInput = document.getElementById('searchInput');
     elements.cityFilter = document.getElementById('cityFilter');
     elements.finalStatusFilter = document.getElementById('finalStatusFilter');
@@ -33,7 +47,7 @@
     elements.importButton = document.getElementById('importButton');
     elements.importFileStatus = document.getElementById('importFileStatus');
     elements.templateCards = document.getElementById('templateCards');
-    elements.clientTableBody = document.getElementById('clientTableBody');
+    elements.clientList = document.getElementById('clientList');
     elements.clientCountBadge = document.getElementById('clientCountBadge');
     elements.recentActivity = document.getElementById('recentActivity');
 
@@ -62,22 +76,54 @@
 
   function bindEvents() {
     elements.refreshButton.addEventListener('click', () => loadDashboard('Refreshing dashboard...'));
+    elements.newClientButton.addEventListener('click', openNewClientEditor);
     elements.seedButton.addEventListener('click', seedDemoData);
     elements.importButton.addEventListener('click', importCsv);
     elements.csvFileInput.addEventListener('change', onImportFileSelected);
-    elements.searchInput.addEventListener('input', renderClients);
-    elements.cityFilter.addEventListener('change', renderClients);
-    elements.finalStatusFilter.addEventListener('change', renderClients);
-    elements.recordTypeFilter.addEventListener('change', renderClients);
+    elements.searchInput.addEventListener('input', refreshQueueViews);
+    elements.cityFilter.addEventListener('change', refreshQueueViews);
+    elements.finalStatusFilter.addEventListener('change', refreshQueueViews);
+    elements.recordTypeFilter.addEventListener('change', refreshQueueViews);
+    elements.clearFiltersButton.addEventListener('click', resetFilters);
     elements.closeEditorButton.addEventListener('click', closeEditor);
     elements.saveClientButton.addEventListener('click', saveClient);
 
-    elements.clientTableBody.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-client-id]');
-      if (!button) {
+    elements.quickFilters.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-focus-mode]');
+      if (!button || state.loading) {
         return;
       }
-      openEditor(button.dataset.clientId);
+
+      setFocusMode(button.dataset.focusMode || 'all');
+    });
+
+    elements.summaryCards.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-summary-filter]');
+      if (!button || state.loading) {
+        return;
+      }
+
+      handleSummaryFilter(button.dataset.summaryFilter || 'ALL');
+    });
+
+    elements.clientList.addEventListener('click', (event) => {
+      if (state.loading) {
+        return;
+      }
+
+      const quickActionButton = event.target.closest('[data-quick-action][data-client-id]');
+      if (quickActionButton) {
+        quickUpdateClient(
+          quickActionButton.dataset.clientId,
+          quickActionButton.dataset.quickAction
+        );
+        return;
+      }
+
+      const openButton = event.target.closest('[data-open-client-id]');
+      if (openButton) {
+        openEditor(openButton.dataset.openClientId);
+      }
     });
 
     elements.templateCards.addEventListener('click', (event) => {
@@ -107,6 +153,7 @@
     }
 
     renderSelectOptions();
+    renderQuickFilters();
     renderSummaryCards();
     renderTemplates();
     renderClients();
@@ -114,9 +161,29 @@
     renderHeroStats();
   }
 
+  function refreshQueueViews() {
+    if (!state.dashboard) {
+      return;
+    }
+
+    renderQuickFilters();
+    renderSummaryCards();
+    renderClients();
+    renderHeroStats();
+  }
+
   function renderHeroStats() {
     elements.heroTimestamp.textContent = formatTimestamp(state.dashboard.generatedAt);
     elements.heroCities.textContent = String(state.dashboard.summary.activeCities || 0);
+    elements.queueFocusLabel.textContent = getQueueFocusLabel();
+  }
+
+  function renderQuickFilters() {
+    const buttons = elements.quickFilters.querySelectorAll('[data-focus-mode]');
+    buttons.forEach((button) => {
+      const mode = button.dataset.focusMode || 'all';
+      button.classList.toggle('is-active', mode === state.focusMode);
+    });
   }
 
   function renderSelectOptions() {
@@ -127,7 +194,7 @@
     syncSelectOptions(elements.recordTypeFilter, ['ALL'].concat(options.recordTypes || []), elements.recordTypeFilter.value || 'ALL');
     syncSelectOptions(elements.importRecordType, options.recordTypes || [], elements.importRecordType.value || 'RTS National ID');
 
-    syncSelectOptions(elements.editorRecordType, options.recordTypes || [], elements.editorRecordType.value || 'RTS National ID');
+    syncSelectOptions(elements.editorRecordType, options.recordTypes || [], elements.editorRecordType.value || getPreferredRecordType());
     syncSelectOptions(elements.editorCallStatus, options.callStatuses || [], elements.editorCallStatus.value || 'NOT CALLED');
     syncSelectOptions(elements.editorSmsStatus, options.smsStatuses || [], elements.editorSmsStatus.value || 'NOT SENT');
     syncSelectOptions(elements.editorFinalStatus, options.finalStatuses || [], elements.editorFinalStatus.value || 'PENDING');
@@ -153,21 +220,44 @@
 
   function renderSummaryCards() {
     const summary = state.dashboard.summary || {};
+    const activeFilter = elements.finalStatusFilter.value || 'ALL';
     const cards = [
-      ['Total', summary.total || 0],
-      ['Pending', summary.pending || 0],
-      ['Follow-up', summary.followUp || 0],
-      ['Informed', summary.informed || 0],
-      ['Resolved', summary.resolved || 0],
-      ['Invalid', summary.invalid || 0],
+      { label: 'Total', value: summary.total || 0, tone: '', filter: 'ALL' },
+      { label: 'Pending', value: summary.pending || 0, tone: 'pending', filter: 'PENDING' },
+      { label: 'Follow-up', value: summary.followUp || 0, tone: 'follow', filter: 'FOR FOLLOW-UP' },
+      { label: 'Informed', value: summary.informed || 0, tone: 'informed', filter: 'INFORMED' },
+      { label: 'Resolved', value: summary.resolved || 0, tone: 'resolved', filter: 'RESOLVED' },
+      { label: 'Invalid', value: summary.invalid || 0, tone: 'invalid', filter: 'INVALID NUMBER' },
     ];
 
-    elements.summaryCards.innerHTML = cards.map(([label, value]) => `
-      <article class="summary-card">
-        <span class="label">${escapeHtml(label)}</span>
-        <div class="value">${escapeHtml(String(value))}</div>
-      </article>
-    `).join('');
+    elements.summaryCards.innerHTML = cards.map((card) => {
+      const isActive = activeFilter === card.filter || (card.filter === 'ALL' && activeFilter === 'ALL');
+      const classes = ['summary-card'];
+      if (card.tone) {
+        classes.push(card.tone);
+      }
+      if (isActive) {
+        classes.push('is-active');
+      }
+
+      return `
+        <button
+          class="${classes.join(' ')}"
+          type="button"
+          data-summary-filter="${escapeHtml(card.filter)}"
+        >
+          <small>${escapeHtml(card.label)}</small>
+          <strong>${escapeHtml(String(card.value))}</strong>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function handleSummaryFilter(filterValue) {
+    const current = elements.finalStatusFilter.value || 'ALL';
+    const nextValue = current === filterValue ? 'ALL' : filterValue;
+    elements.finalStatusFilter.value = nextValue;
+    refreshQueueViews();
   }
 
   function applyClientFilters() {
@@ -176,74 +266,177 @@
     const finalStatus = elements.finalStatusFilter.value || 'ALL';
     const recordType = elements.recordTypeFilter.value || 'ALL';
 
-    return (state.dashboard.clients || []).filter((client) => {
-      const haystack = [
-        client.trn,
-        client.fullName,
-        client.barangay,
-        client.cityMunicipality,
-        client.assignedDevice,
-      ].join(' ').toLowerCase();
+    return (state.dashboard.clients || [])
+      .filter((client) => {
+        const haystack = [
+          client.trn,
+          client.rtsNumber,
+          client.fullName,
+          client.mobileNumber,
+          client.barangay,
+          client.cityMunicipality,
+          client.assignedDevice,
+          client.notes,
+        ].join(' ').toLowerCase();
 
-      return (!search || haystack.includes(search))
-        && (city === 'ALL' || client.cityMunicipality === city)
-        && (finalStatus === 'ALL' || client.finalStatus === finalStatus)
-        && (recordType === 'ALL' || client.recordType === recordType);
-    });
+        return (!search || haystack.includes(search))
+          && (city === 'ALL' || client.cityMunicipality === city)
+          && (finalStatus === 'ALL' || client.finalStatus === finalStatus)
+          && (recordType === 'ALL' || client.recordType === recordType)
+          && matchesFocusMode(client);
+      })
+      .sort(compareClientsForDisplay);
+  }
+
+  function matchesFocusMode(client) {
+    switch (state.focusMode) {
+      case 'pending':
+        return client.finalStatus === 'PENDING';
+      case 'follow-up':
+        return client.finalStatus === 'FOR FOLLOW-UP';
+      case 'informed':
+        return client.finalStatus === 'INFORMED';
+      case 'needs-sms':
+        return client.smsStatus === 'NOT SENT' || client.smsStatus === 'NOT SENT AFTER ATTEMPT';
+      case 'unassigned':
+        return !String(client.assignedDevice || '').trim();
+      default:
+        return true;
+    }
+  }
+
+  function compareClientsForDisplay(left, right) {
+    const priority = {
+      'PENDING': 0,
+      'FOR FOLLOW-UP': 1,
+      'INFORMED': 2,
+      'RESOLVED': 3,
+      'INVALID NUMBER': 4,
+    };
+
+    const leftPriority = priority[left.finalStatus] ?? 99;
+    const rightPriority = priority[right.finalStatus] ?? 99;
+
+    if (leftPriority !== rightPriority) {
+      return leftPriority - rightPriority;
+    }
+
+    const leftKey = [
+      left.cityMunicipality,
+      left.barangay,
+      left.fullName,
+    ].join('|');
+    const rightKey = [
+      right.cityMunicipality,
+      right.barangay,
+      right.fullName,
+    ].join('|');
+
+    return leftKey.localeCompare(rightKey);
   }
 
   function renderClients() {
     state.filteredClients = applyClientFilters();
-    elements.clientCountBadge.textContent = `${state.filteredClients.length} visible`;
+    elements.clientCountBadge.textContent = `${state.filteredClients.length} in view`;
 
     if (state.filteredClients.length === 0) {
-      elements.clientTableBody.innerHTML = `
-        <tr>
-          <td colspan="6">
-            <div class="empty-state">No clients match the current filters.</div>
-          </td>
-        </tr>
-      `;
+      elements.clientList.innerHTML = '<div class="empty-state">No clients match the current queue filters.</div>';
       return;
     }
 
-    elements.clientTableBody.innerHTML = state.filteredClients.map((client) => `
-      <tr class="client-row">
-        <td>
-          <div class="client-name">${escapeHtml(client.fullName)}</div>
-          <div class="client-meta">
-            ${escapeHtml(client.recordType)}<br>
-            TRN: ${escapeHtml(client.trn)}${client.rtsNumber ? `<br>RTS: ${escapeHtml(client.rtsNumber)}` : ''}
+    elements.clientList.innerHTML = state.filteredClients.map((client) => {
+      const recordBadgeClass = client.recordType === 'Replacement NID' ? 'record-badge replacement' : 'record-badge';
+      const cardTone = clientCardTone(client);
+      const sourceStatus = client.sourceStatus || 'No source status';
+      const phoneLabel = client.mobileNumber || 'No mobile number';
+      const assignedDevice = client.assignedDevice || 'Unassigned';
+      const rtsLine = client.rtsNumber ? ` | RTS: ${escapeHtml(client.rtsNumber)}` : '';
+      const notesBlock = client.notes
+        ? `<div class="client-meta" style="margin-top: 0.8rem;">Notes: ${escapeHtml(client.notes)}</div>`
+        : '';
+
+      return `
+        <article class="client-card ${escapeHtml(cardTone)}">
+          <div class="client-header">
+            <div class="client-title">
+              <span class="${recordBadgeClass}">${escapeHtml(client.recordType)}</span>
+              <h4>${escapeHtml(client.fullName)}</h4>
+              <div class="client-subline">
+                TRN: ${escapeHtml(client.trn)}${rtsLine}
+              </div>
+            </div>
+
+            <div class="status-stack">
+              <span class="status-pill ${statusTone(client.finalStatus)}">${escapeHtml(client.finalStatus)}</span>
+              <span class="meta-pill">${escapeHtml(String(client.callAttempts || 0))} call attempts</span>
+              <span class="meta-pill">${escapeHtml(assignedDevice)}</span>
+            </div>
           </div>
-        </td>
-        <td>
-          <div>${escapeHtml(client.cityMunicipality)}</div>
-          <div class="client-meta">
-            ${escapeHtml(client.barangay)}<br>
-            ${escapeHtml(client.mobileNumber || 'No mobile number')}
+
+          <div class="client-grid">
+            <div class="detail-block">
+              <span>Contact Number</span>
+              <strong>${escapeHtml(phoneLabel)}</strong>
+              <span>${escapeHtml(client.simPreference || 'DEVICE DEFAULT')}</span>
+            </div>
+
+            <div class="detail-block">
+              <span>Location</span>
+              <strong>${escapeHtml(client.cityMunicipality)}</strong>
+              <span>${escapeHtml(client.barangay || 'No barangay')}</span>
+            </div>
+
+            <div class="detail-block">
+              <span>Queue Status</span>
+              <strong>${escapeHtml(client.callStatus)}</strong>
+              <span>SMS: ${escapeHtml(client.smsStatus)}</span>
+            </div>
+
+            <div class="detail-block">
+              <span>Last Updated</span>
+              <strong>${escapeHtml(formatTimestamp(client.updatedAt))}</strong>
+              <span>${escapeHtml(sourceStatus)}</span>
+            </div>
           </div>
-        </td>
-        <td>
-          <div class="status-pill ${statusTone(client.finalStatus)}">${escapeHtml(client.finalStatus)}</div>
-          <div class="status-meta">
-            Call: ${escapeHtml(client.callStatus)}<br>
-            SMS: ${escapeHtml(client.smsStatus)}<br>
-            Attempts: ${escapeHtml(String(client.callAttempts || 0))}
+
+          ${notesBlock}
+
+          <div class="client-actions">
+            <button
+              class="subtle-action quick-button"
+              type="button"
+              data-open-client-id="${escapeHtml(client.clientId)}"
+            >
+              Open Record
+            </button>
+            <button
+              class="quick-button informed"
+              type="button"
+              data-client-id="${escapeHtml(client.clientId)}"
+              data-quick-action="informed"
+            >
+              Set Informed
+            </button>
+            <button
+              class="quick-button follow"
+              type="button"
+              data-client-id="${escapeHtml(client.clientId)}"
+              data-quick-action="follow-up"
+            >
+              Set Follow-up
+            </button>
+            <button
+              class="quick-button invalid"
+              type="button"
+              data-client-id="${escapeHtml(client.clientId)}"
+              data-quick-action="invalid"
+            >
+              Set Invalid
+            </button>
           </div>
-        </td>
-        <td>
-          <div>${escapeHtml(client.assignedDevice || 'Unassigned')}</div>
-          <div class="client-meta">${escapeHtml(client.simPreference || 'DEVICE DEFAULT')}</div>
-        </td>
-        <td>
-          <div>${escapeHtml(formatTimestamp(client.updatedAt))}</div>
-          <div class="client-meta">${escapeHtml(client.sourceStatus || 'No source status')}</div>
-        </td>
-        <td>
-          <button class="ghost-button" type="button" data-client-id="${escapeHtml(client.clientId)}">Edit</button>
-        </td>
-      </tr>
-    `).join('');
+        </article>
+      `;
+    }).join('');
   }
 
   function renderTemplates() {
@@ -268,7 +461,7 @@
   }
 
   function renderRecentActivity() {
-    const activity = state.dashboard.recentActivity || [];
+    const activity = (state.dashboard.recentActivity || []).slice(0, 8);
 
     if (activity.length === 0) {
       elements.recentActivity.innerHTML = '<div class="empty-state">No activity has been logged yet.</div>';
@@ -277,31 +470,88 @@
 
     elements.recentActivity.innerHTML = activity.map((entry) => `
       <article class="activity-item">
-        <h4>${escapeHtml(entry.actionType)} · ${escapeHtml(entry.actionValue)}</h4>
+        <h4>${escapeHtml(entry.actionType || 'SYSTEM')}</h4>
         <div class="activity-meta">
           ${escapeHtml(entry.fullName || 'System')}<br>
-          ${escapeHtml(formatTimestamp(entry.loggedAt))} · ${escapeHtml(entry.operator || 'Unknown operator')}
-          ${entry.device ? `<br>Device: ${escapeHtml(entry.device)}` : ''}
+          ${escapeHtml(formatTimestamp(entry.loggedAt))}
+          ${entry.actionValue ? `<br>${escapeHtml(entry.actionValue)}` : ''}
+          ${entry.operator ? `<br>Operator: ${escapeHtml(entry.operator)}` : ''}
           ${entry.remarks ? `<br>${escapeHtml(entry.remarks)}` : ''}
         </div>
       </article>
     `).join('');
   }
 
+  function setFocusMode(mode) {
+    state.focusMode = state.focusMode === mode ? 'all' : mode;
+    refreshQueueViews();
+  }
+
+  function resetFilters() {
+    elements.searchInput.value = '';
+    elements.cityFilter.value = 'ALL';
+    elements.finalStatusFilter.value = 'ALL';
+    elements.recordTypeFilter.value = 'ALL';
+    state.focusMode = 'all';
+    setBanner('info', 'Queue filters were cleared.');
+    refreshQueueViews();
+  }
+
+  function quickUpdateClient(clientId, action) {
+    const client = getClientById(clientId);
+    if (!client) {
+      return;
+    }
+
+    const payload = {
+      clientId: client.clientId,
+      operator: elements.operatorInput.value,
+    };
+
+    let message = 'Saving quick update...';
+
+    switch (action) {
+      case 'informed':
+        payload.finalStatus = 'INFORMED';
+        message = 'Setting client as informed...';
+        break;
+      case 'follow-up':
+        payload.finalStatus = 'FOR FOLLOW-UP';
+        message = 'Setting client for follow-up...';
+        break;
+      case 'invalid':
+        payload.finalStatus = 'INVALID NUMBER';
+        message = 'Setting client as invalid number...';
+        break;
+      default:
+        return;
+    }
+
+    setLoading(true, message);
+    google.script.run
+      .withSuccessHandler((data) => {
+        state.dashboard = data;
+        setLoading(false, 'Client status updated.');
+        renderAll();
+      })
+      .withFailureHandler(handleError)
+      .saveClient(payload);
+  }
+
   function openEditor(clientId) {
-    const client = (state.dashboard.clients || []).find((item) => item.clientId === clientId);
+    const client = getClientById(clientId);
     if (!client) {
       return;
     }
 
     state.activeClientId = clientId;
-    elements.editorTitle.textContent = client.fullName;
+    elements.editorTitle.textContent = client.fullName || 'Client Record';
     elements.editorClientId.value = client.clientId;
     elements.editorFullName.value = client.fullName || '';
     elements.editorTrn.value = client.trn || '';
     elements.editorRtsNumber.value = client.rtsNumber || '';
     elements.editorMobileNumber.value = client.mobileNumber || '';
-    elements.editorRecordType.value = client.recordType || 'RTS National ID';
+    elements.editorRecordType.value = client.recordType || getPreferredRecordType();
     elements.editorAssignedDevice.value = client.assignedDevice || '';
     elements.editorCityMunicipality.value = client.cityMunicipality || '';
     elements.editorBarangay.value = client.barangay || '';
@@ -313,6 +563,29 @@
     elements.editorSimPreference.value = client.simPreference || 'DEVICE DEFAULT';
     elements.editorCallAttempts.value = String(client.callAttempts || 0);
     elements.editorNotes.value = client.notes || '';
+    elements.editorPanel.classList.add('open');
+  }
+
+  function openNewClientEditor() {
+    state.activeClientId = '';
+    elements.editorTitle.textContent = 'Add New Client';
+    elements.editorClientId.value = '';
+    elements.editorFullName.value = '';
+    elements.editorTrn.value = '';
+    elements.editorRtsNumber.value = '';
+    elements.editorMobileNumber.value = '';
+    elements.editorRecordType.value = getPreferredRecordType();
+    elements.editorAssignedDevice.value = '';
+    elements.editorCityMunicipality.value = '';
+    elements.editorBarangay.value = '';
+    elements.editorAddress.value = '';
+    elements.editorSourceStatus.value = '';
+    elements.editorCallStatus.value = getSelectDefaultValue(elements.editorCallStatus, 'NOT CALLED');
+    elements.editorSmsStatus.value = getSelectDefaultValue(elements.editorSmsStatus, 'NOT SENT');
+    elements.editorFinalStatus.value = getSelectDefaultValue(elements.editorFinalStatus, 'PENDING');
+    elements.editorSimPreference.value = getSelectDefaultValue(elements.editorSimPreference, 'DEVICE DEFAULT');
+    elements.editorCallAttempts.value = '0';
+    elements.editorNotes.value = '';
     elements.editorPanel.classList.add('open');
   }
 
@@ -472,13 +745,15 @@
       `Claimed ${result.skippedClaimed || 0}`,
       `Duplicates ${result.duplicateRows || 0}`,
       `Invalid ${result.invalidRows || 0}`,
-    ].join(' · ');
+    ].join(' | ');
   }
 
   function setLoading(isLoading, message) {
     state.loading = isLoading;
     elements.refreshButton.disabled = isLoading;
+    elements.newClientButton.disabled = isLoading;
     elements.seedButton.disabled = isLoading;
+    elements.clearFiltersButton.disabled = isLoading;
     elements.importButton.disabled = isLoading;
     elements.saveClientButton.disabled = isLoading;
     setBanner(isLoading ? 'info' : 'success', message);
@@ -486,8 +761,11 @@
 
   function handleError(error) {
     const message = error && error.message ? error.message : String(error);
+    state.loading = false;
     elements.refreshButton.disabled = false;
+    elements.newClientButton.disabled = false;
     elements.seedButton.disabled = false;
+    elements.clearFiltersButton.disabled = false;
     elements.importButton.disabled = false;
     elements.saveClientButton.disabled = false;
     setBanner('error', message || 'Something went wrong.');
@@ -496,6 +774,56 @@
   function setBanner(type, message) {
     elements.banner.className = `banner banner-${type}`;
     elements.banner.textContent = message;
+  }
+
+  function getQueueFocusLabel() {
+    if (state.focusMode !== 'all') {
+      return FOCUS_LABELS[state.focusMode] || FOCUS_LABELS.all;
+    }
+
+    const finalStatus = elements.finalStatusFilter.value || 'ALL';
+    if (finalStatus !== 'ALL') {
+      return finalStatus;
+    }
+
+    const city = elements.cityFilter.value || 'ALL';
+    if (city !== 'ALL') {
+      return city;
+    }
+
+    return FOCUS_LABELS.all;
+  }
+
+  function getClientById(clientId) {
+    return (state.dashboard.clients || []).find((item) => item.clientId === clientId);
+  }
+
+  function getPreferredRecordType() {
+    const filteredValue = elements.recordTypeFilter.value || 'ALL';
+    if (filteredValue !== 'ALL') {
+      return filteredValue;
+    }
+
+    return getSelectDefaultValue(elements.editorRecordType, 'RTS National ID');
+  }
+
+  function getSelectDefaultValue(select, fallback) {
+    if (!select || !select.options || select.options.length === 0) {
+      return fallback;
+    }
+
+    return select.options[0].value || fallback;
+  }
+
+  function clientCardTone(client) {
+    switch ((client.finalStatus || '').toUpperCase()) {
+      case 'FOR FOLLOW-UP':
+        return 'follow-up';
+      case 'INFORMED':
+        return 'informed';
+      default:
+        return 'priority';
+    }
   }
 
   function formatTimestamp(value) {

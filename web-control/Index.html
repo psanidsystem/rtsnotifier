@@ -7,188 +7,182 @@
     <?!= include('Styles'); ?>
   </head>
   <body>
-    <div class="bg-orb orb-a"></div>
-    <div class="bg-orb orb-b"></div>
+    <div class="gov-ribbon">
+      <span class="gov-ribbon-label">Republic of the Philippines</span>
+      <strong>PSA Cebu | National ID Outreach Operations</strong>
+    </div>
+
     <div class="page-shell">
-      <aside class="hero-rail">
-        <div class="hero-card rise-in">
-          <p class="eyebrow">Free Web Control</p>
+      <header class="masthead panel rise-in">
+        <div class="masthead-copy">
+          <p class="eyebrow">Government Operations Dashboard</p>
           <h1><?= appTitle ?></h1>
-          <p class="hero-copy">
-            Manage outreach, review live client queues, import CSV records, and keep reporting in one zero-hosting-cost workspace.
+          <p class="masthead-text">
+            Coordinate outreach, monitor queue health, and update field results from one secure operations console.
           </p>
 
-          <div class="hero-stats">
-            <div class="hero-stat">
-              <span class="hero-stat-label">Today</span>
+          <div class="masthead-meta">
+            <div class="meta-card">
+              <span>As of</span>
               <strong id="heroTimestamp">Loading...</strong>
             </div>
-            <div class="hero-stat">
-              <span class="hero-stat-label">Active Cities</span>
+            <div class="meta-card">
+              <span>Active Cities</span>
               <strong id="heroCities">0</strong>
             </div>
-          </div>
-
-          <div class="hero-notes">
-            <div class="hero-note">
-              <span class="hero-note-kicker">Hosted on</span>
-              <strong>Google Apps Script</strong>
-            </div>
-            <div class="hero-note">
-              <span class="hero-note-kicker">Versioned in</span>
-              <strong>GitHub</strong>
-            </div>
-            <div class="hero-note">
-              <span class="hero-note-kicker">Data lives in</span>
-              <strong>Google Sheets</strong>
+            <div class="meta-card">
+              <span>Queue Focus</span>
+              <strong id="queueFocusLabel">All Queue</strong>
             </div>
           </div>
         </div>
-      </aside>
 
-      <main class="main-stage">
-        <header class="topbar rise-in">
-          <div>
-            <p class="eyebrow">Operations Console</p>
-            <h2 class="stage-title">Client Control Dashboard</h2>
-          </div>
+        <div class="masthead-actions">
+          <label class="field compact-field">
+            <span>Operator</span>
+            <input id="operatorInput" type="text" placeholder="Your name">
+          </label>
 
-          <div class="topbar-actions">
-            <label class="field compact-field">
-              <span>Operator</span>
-              <input id="operatorInput" type="text" placeholder="Your name">
-            </label>
+          <div class="button-row">
             <button id="refreshButton" class="ghost-button" type="button">Refresh</button>
+            <button id="newClientButton" class="ghost-button" type="button">Add Client</button>
             <button id="seedButton" class="primary-button" type="button">Load Demo</button>
           </div>
-        </header>
+        </div>
+      </header>
 
-        <section id="banner" class="banner banner-info rise-in">
-          Loading dashboard...
-        </section>
+      <section class="command-strip panel rise-in">
+        <div class="command-copy">
+          <p class="eyebrow">Quick Focus</p>
+          <h2>Operations shortcuts</h2>
+        </div>
 
-        <section id="summaryCards" class="summary-grid rise-in"></section>
+        <div id="quickFilters" class="command-chips">
+          <button class="command-chip is-active" type="button" data-focus-mode="all">All Queue</button>
+          <button class="command-chip" type="button" data-focus-mode="pending">Pending</button>
+          <button class="command-chip" type="button" data-focus-mode="follow-up">Follow-up</button>
+          <button class="command-chip" type="button" data-focus-mode="informed">Informed</button>
+          <button class="command-chip" type="button" data-focus-mode="needs-sms">Needs SMS</button>
+          <button class="command-chip" type="button" data-focus-mode="unassigned">Unassigned Device</button>
+        </div>
 
-        <section class="workspace-grid">
-          <div class="workspace-column workspace-column-left">
-            <section class="panel float-in">
-              <div class="panel-head">
-                <div>
-                  <p class="eyebrow">Filter Queue</p>
-                  <h3>Find Clients Fast</h3>
-                </div>
+        <button id="clearFiltersButton" class="ghost-button" type="button">Clear Filters</button>
+      </section>
+
+      <section id="banner" class="banner banner-info rise-in">
+        Loading dashboard...
+      </section>
+
+      <section id="summaryCards" class="summary-grid rise-in"></section>
+
+      <section class="workspace-grid">
+        <div class="workspace-column workspace-left">
+          <section class="panel float-in">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">Filter Queue</p>
+                <h3>Client search and sorting</h3>
               </div>
+            </div>
 
-              <div class="panel-body stack">
+            <div class="panel-body stack">
+              <label class="field">
+                <span>Search</span>
+                <input id="searchInput" type="search" placeholder="TRN, client name, barangay, device">
+              </label>
+
+              <div class="field-grid">
                 <label class="field">
-                  <span>Search</span>
-                  <input id="searchInput" type="search" placeholder="TRN, name, barangay, device">
+                  <span>City</span>
+                  <select id="cityFilter"></select>
                 </label>
 
-                <div class="field-grid">
-                  <label class="field">
-                    <span>City</span>
-                    <select id="cityFilter"></select>
-                  </label>
-
-                  <label class="field">
-                    <span>Final Status</span>
-                    <select id="finalStatusFilter"></select>
-                  </label>
-
-                  <label class="field">
-                    <span>Record Type</span>
-                    <select id="recordTypeFilter"></select>
-                  </label>
-                </div>
-              </div>
-            </section>
-
-            <section class="panel float-in">
-              <div class="panel-head">
-                <div>
-                  <p class="eyebrow">CSV Import</p>
-                  <h3>Load New Client Records</h3>
-                </div>
-              </div>
-
-              <div class="panel-body stack">
                 <label class="field">
-                  <span>CSV File</span>
-                  <input id="csvFileInput" type="file" accept=".csv,.txt">
+                  <span>Final Status</span>
+                  <select id="finalStatusFilter"></select>
                 </label>
 
-                <div class="field-grid">
-                  <label class="field">
-                    <span>Record Type</span>
-                    <select id="importRecordType"></select>
-                  </label>
-
-                  <label class="checkbox-field">
-                    <input id="replaceAllInput" type="checkbox">
-                    <span>Replace all existing clients</span>
-                  </label>
-                </div>
-
-                <div class="import-foot">
-                  <span id="importFileStatus" class="subtle-text">No file selected.</span>
-                  <button id="importButton" class="accent-button" type="button">Import CSV</button>
-                </div>
+                <label class="field">
+                  <span>Record Type</span>
+                  <select id="recordTypeFilter"></select>
+                </label>
               </div>
-            </section>
+            </div>
+          </section>
 
-            <section class="panel float-in">
-              <div class="panel-head">
-                <div>
-                  <p class="eyebrow">Message Templates</p>
-                  <h3>Default SMS Content</h3>
-                </div>
+          <section class="panel float-in">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">CSV Intake</p>
+                <h3>Load client records</h3>
+              </div>
+            </div>
+
+            <div class="panel-body stack">
+              <label class="field">
+                <span>CSV File</span>
+                <input id="csvFileInput" type="file" accept=".csv,.txt">
+              </label>
+
+              <div class="field-grid">
+                <label class="field">
+                  <span>Record Type</span>
+                  <select id="importRecordType"></select>
+                </label>
+
+                <label class="checkbox-field">
+                  <input id="replaceAllInput" type="checkbox">
+                  <span>Replace current queue</span>
+                </label>
               </div>
 
-              <div id="templateCards" class="panel-body template-stack"></div>
-            </section>
-          </div>
+              <div class="import-foot">
+                <span id="importFileStatus" class="subtle-text">No file selected.</span>
+                <button id="importButton" class="accent-button" type="button">Import CSV</button>
+              </div>
+            </div>
+          </section>
 
-          <div class="workspace-column workspace-column-right">
-            <section class="panel tall-panel float-in">
-              <div class="panel-head">
-                <div>
-                  <p class="eyebrow">Action Queue</p>
-                  <h3>Clients</h3>
-                </div>
+          <section class="panel float-in">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">Message Templates</p>
+                <h3>Default SMS content</h3>
+              </div>
+            </div>
+
+            <div id="templateCards" class="panel-body template-stack"></div>
+          </section>
+        </div>
+
+        <div class="workspace-column workspace-right">
+          <section class="panel queue-panel float-in">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">Priority Queue</p>
+                <h3>Client action board</h3>
+              </div>
+
+              <div class="panel-head-actions">
                 <span id="clientCountBadge" class="count-badge">0 visible</span>
               </div>
+            </div>
 
-              <div class="table-wrap">
-                <table class="client-table">
-                  <thead>
-                    <tr>
-                      <th>Client</th>
-                      <th>Location</th>
-                      <th>Status</th>
-                      <th>Device</th>
-                      <th>Updated</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody id="clientTableBody"></tbody>
-                </table>
+            <div id="clientList" class="client-list panel-body"></div>
+          </section>
+
+          <section class="panel float-in">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">Recent Activity</p>
+                <h3>Latest updates</h3>
               </div>
-            </section>
+            </div>
 
-            <section class="panel float-in">
-              <div class="panel-head">
-                <div>
-                  <p class="eyebrow">Recent Activity</p>
-                  <h3>Latest Updates</h3>
-                </div>
-              </div>
-
-              <div id="recentActivity" class="panel-body activity-stack"></div>
-            </section>
-          </div>
-        </section>
-      </main>
+            <div id="recentActivity" class="panel-body activity-stack"></div>
+          </section>
+        </div>
+      </section>
     </div>
 
     <aside id="editorPanel" class="editor-panel">
@@ -198,7 +192,7 @@
             <p class="eyebrow">Client Editor</p>
             <h3 id="editorTitle">Select a client</h3>
           </div>
-          <button id="closeEditorButton" class="icon-button" type="button" aria-label="Close editor">×</button>
+          <button id="closeEditorButton" class="icon-button" type="button" aria-label="Close editor">&times;</button>
         </div>
 
         <div class="editor-body">
